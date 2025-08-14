@@ -16,6 +16,8 @@ static float imgA[N];
 static float imgB[N];
 static float fft_buffer[N*2];
 static float temp_buffer[N*2];
+// 專用緩衝區：用來保存參考影像 (imgA) 的 FFT，避免被 fft_2d() 的暫存運算覆蓋
+static float fftA_buffer[N*2];
 
 // 攝像頭物件（RGB）
 VideoSetting config(VIDEO_D1, CAM_FPS, VIDEO_RGB, 0);
@@ -98,10 +100,12 @@ void phase_correlation_optimized(float* a, float* b, int width, int height, floa
     for (int i = 0; i < N; i++) { fft_buffer[2*i] = a[i]; fft_buffer[2*i+1] = 0.0f; }
     fft_2d(fft_buffer, width, height, 0);
     for (int i = 0; i < N*2; i++) temp_buffer[i] = fft_buffer[i];
+    // 使用獨立緩衝區保存 imgA 的頻域結果，避免之後被覆寫
+    for (int i = 0; i < N*2; i++) fftA_buffer[i] = fft_buffer[i];
     for (int i = 0; i < N; i++) { fft_buffer[2*i] = b[i]; fft_buffer[2*i+1] = 0.0f; }
     fft_2d(fft_buffer, width, height, 0);
     for (int i = 0; i < N; i++) {
-        float a_re = temp_buffer[2*i], a_im = temp_buffer[2*i+1];
+        float a_re = fftA_buffer[2*i], a_im = fftA_buffer[2*i+1];
         float b_re = fft_buffer[2*i], b_im = fft_buffer[2*i+1];
         float re = a_re * b_re + a_im * b_im;
         float im = a_im * b_re - a_re * b_im;
@@ -226,7 +230,7 @@ void detect_motion() {
 
 // 記憶體使用
 void print_memory_usage() {
-    size_t total_static = sizeof(imgA) + sizeof(imgB) + sizeof(fft_buffer) + sizeof(temp_buffer);
+    size_t total_static = sizeof(imgA) + sizeof(imgB) + sizeof(fft_buffer) + sizeof(temp_buffer) + sizeof(fftA_buffer);
     Serial.print("靜態記憶體使用: "); Serial.print(total_static); Serial.println(" bytes");
 }
 
